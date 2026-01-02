@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NIC Photo Generator & Image Cropper</title>
+
+    <!-- External Libraries (CDNs) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+        :root {
+            --primary-color: #007bff;
+            --light-gray: #f8f9fa;
+            --dark-gray: #343a40;
+            --border-color: #dee2e6;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--light-gray);
+            color: var(--dark-gray);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 20px;
+        }
+
+        header h1 { margin: 0; color: var(--primary-color); }
+        header p { color: #d9534f; font-weight: 500; }
+
+        .controls-container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px var(--shadow-color);
+            margin-bottom: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: row;
+            gap: 15px;
+            align-items: center;
+        }
+
+        label { font-weight: 500; }
+
+        input[type="number"], input[type="range"], select {
+            padding: 5px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        input[type="number"] { width: 80px; }
+
+        input[type="file"] { display: none; }
+
+        .custom-file-upload {
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+            background-color: #fff;
+            display: inline-block;
+            padding: 8px 15px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: 500;
+            transition: all 0.2s ease-in-out;
+        }
+
+        .custom-file-upload:hover {
+            background-color: var(--primary-color);
+            color: #fff;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            background-color: var(--primary-color);
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: background-color 0.2s ease-in-out;
+        }
+
+        button:hover { background-color: #0056b3; }
+        button i { margin-right: 5px; }
+
+        /* A4 Sheet Styling */
+        #preview-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .a4-sheet {
+            width: 210mm;
+            height: 297mm;
+            background: white;
+            box-shadow: 0 0 10px var(--shadow-color);
+            margin: 0 auto;
+            padding: 15mm;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .grid-container {
+            display: grid;
+            justify-content: center; 
+            align-content: start;
+            width: 100%;
+            height: 100%;
+        }
+
+        .photo-frame {
+            /* Default, updated via JS */
+            width: 3.370in; 
+            height: 2.125in;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            border: 1px dashed #ddd;
+            background-color: #f9f9f9;
+        }
+
+        .photo-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+        }
+
+        /* Cropper Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.7);
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 2% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 800px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .img-container {
+            max-height: 450px;
+            margin: 10px 0;
+            background: #333; /* Dark background for better visibility */
+        }
+
+        #image-to-crop {
+            max-width: 100%;
+            display: block;
+        }
+
+        /* Rotate/Flip Buttons */
+        .cropper-tools {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .tool-btn {
+            background-color: #17a2b8;
+            padding: 8px 12px;
+            font-size: 14px;
+        }
+        .tool-btn:hover { background-color: #138496; }
+
+        /* L-SHAPE STYLES */
+        .cropper-view-box {
+            outline: 1px solid var(--primary-color);
+        }
+        .cropper-point {
+            background-color: transparent !important;
+            opacity: 1 !important;
+            width: 20px !important;
+            height: 20px !important;
+        }
+        .cropper-point.point-nw { top: -5px; left: -5px; border-top: 4px solid var(--primary-color); border-left: 4px solid var(--primary-color); }
+        .cropper-point.point-ne { top: -5px; right: -5px; border-top: 4px solid var(--primary-color); border-right: 4px solid var(--primary-color); }
+        .cropper-point.point-se { bottom: -5px; right: -5px; border-bottom: 4px solid var(--primary-color); border-right: 4px solid var(--primary-color); }
+        .cropper-point.point-sw { bottom: -5px; left: -5px; border-bottom: 4px solid var(--primary-color); border-left: 4px solid var(--primary-color); }
+        
+        /* Mid-points styled as small dots */
+        .cropper-point.point-n, .cropper-point.point-s, 
+        .cropper-point.point-e, .cropper-point.point-w {
+            background-color: var(--primary-color) !important;
+            width: 6px !important;
+            height: 6px !important;
+            opacity: 0.8 !important;
+            border: none;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        #crop-btn { background-color: #28a745; }
+        #crop-btn:hover { background-color: #218838; }
+        #cancel-crop-btn { background-color: #6c757d; }
+        #cancel-crop-btn:hover { background-color: #5a6268; }
+
+        .loader-overlay {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(255, 255, 255, 0.9);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        .loader-spinner {
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid var(--primary-color);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        @media print {
+            body { background-color: white; padding: 0; margin: 0; }
+            .container { max-width: none; width: 100%; }
+            .controls-container, header, #loader, .modal { display: none !important; }
+            #preview-area { display: block; }
+            .a4-sheet { box-shadow: none; margin: 0; width: 210mm; height: 297mm; page-break-after: always; border: none; padding: 10mm; }
+            .a4-sheet:last-child { page-break-after: auto; }
+            .photo-frame { border: 1px solid #ccc; }
+        }
+        
+        @page { size: A4 portrait; margin: 0; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Whatsapp NIC (0300-568-2345)</h1>
+            <p>Please keep in mind that.. (You can only add 4 Rows & 2 Columns on Sheet).</p>
+        </header>
+
+        <div class="controls-container">
+            <div class="control-group upload-group">
+                <label for="upload-front" class="custom-file-upload"><i class="fa-solid fa-id-card"></i> Front</label>
+                <input type="file" id="upload-front" accept="image/*">
+                
+                <label for="upload-back" class="custom-file-upload"><i class="fa-solid fa-id-card"></i> Back</label>
+                <input type="file" id="upload-back" accept="image/*">
+            </div>
+
+            <div class="control-group grid-controls">
+                <div>
+                    <label>Rows:</label>
+                    <input type="number" id="rows" value="4" min="1" max="4" style="width:50px;">
+                </div>
+                <div>
+                    <label>Cols:</label>
+                    <input type="number" id="columns" value="2" min="1" max="2" style="width:50px;">
+                </div>
+            </div>
+
+            <!-- CHANGED DEFAULT UNIT TO INCH -->
+            <div class="control-group size-controls">
+                <div>
+                    <label for="unit-select">Unit:</label>
+                    <select id="unit-select">
+                        <option value="mm">mm</option>
+                        <option value="cm">cm</option>
+                        <option value="in" selected>inch</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="img-width">Width:</label>
+                    <input type="number" id="img-width" value="3.370" step="0.001">
+                </div>
+                <div>
+                    <label for="img-height">Height:</label>
+                    <input type="number" id="img-height" value="2.125" step="0.001">
+                </div>
+            </div>
+
+            <div class="control-group slider-controls">
+                <div>
+                    <label>Contrast: <span id="contrast-value">100</span>%</label>
+                    <input type="range" id="contrast" min="50" max="200" value="100">
+                </div>
+                <div>
+                    <label>Gap: <span id="spacing-value">20</span>px</label>
+                    <input type="range" id="spacing" min="0" max="100" value="20">
+                </div>
+            </div>
+
+            <div class="control-group action-buttons">
+                <button id="print-btn"><i class="fa-solid fa-print"></i> Print</button>
+                <button id="download-pdf-btn"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+            </div>
+        </div>
+
+        <!-- Cropper Modal -->
+        <div id="cropper-modal" class="modal">
+            <div class="modal-content">
+                <h2>Adjust Image</h2>
+                
+                <div class="cropper-tools">
+                    <button class="tool-btn" id="rotate-left" title="Rotate Left"><i class="fa-solid fa-rotate-left"></i></button>
+                    <button class="tool-btn" id="rotate-right" title="Rotate Right"><i class="fa-solid fa-rotate-right"></i></button>
+                    <button class="tool-btn" id="flip-h" title="Flip Horizontal"><i class="fa-solid fa-arrows-left-right"></i></button>
+                    <button class="tool-btn" id="flip-v" title="Flip Vertical"><i class="fa-solid fa-arrows-up-down"></i></button>
+                </div>
+
+                <div class="img-container">
+                    <img id="image-to-crop" src="" alt="Image to crop">
+                </div>
+                
+                <div class="modal-actions">
+                    <button id="crop-btn"><i class="fa-solid fa-check"></i> Done</button>
+                    <button id="cancel-crop-btn"><i class="fa-solid fa-times"></i> Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- A4 Preview -->
+        <div id="preview-area">
+            <div id="sheet-front" class="a4-sheet">
+                <div class="grid-container" id="grid-front">
+                    <p style="color:#ccc; grid-column: 1/-1; text-align: center; margin-top: 50%;">Front Side Preview</p>
+                </div>
+            </div>
+            <div id="sheet-back" class="a4-sheet">
+                <div class="grid-container" id="grid-back">
+                     <p style="color:#ccc; grid-column: 1/-1; text-align: center; margin-top: 50%;">Back Side Preview</p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="loader" class="loader-overlay">
+            <div class="loader-spinner"></div>
+            <p>Generating PDF...</p>
+        </div>
+
+    </div>
+
+    <!-- Custom Script -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const uploadFrontInput = document.getElementById('upload-front');
+            const uploadBackInput = document.getElementById('upload-back');
+            const rowsInput = document.getElementById('rows');
+            const columnsInput = document.getElementById('columns');
+            
+            // Size & Unit Refs
+            const unitSelect = document.getElementById('unit-select');
+            const imgWidthInput = document.getElementById('img-width');
+            const imgHeightInput = document.getElementById('img-height');
+            
+            const contrastSlider = document.getElementById('contrast');
+            const spacingSlider = document.getElementById('spacing');
+            const contrastValueSpan = document.getElementById('contrast-value');
+            const spacingValueSpan = document.getElementById('spacing-value');
+            
+            const gridFront = document.getElementById('grid-front');
+            const gridBack = document.getElementById('grid-back');
+            
+            // Modal elements
+            const cropperModal = document.getElementById('cropper-modal');
+            const imageToCrop = document.getElementById('image-to-crop');
+            const cropBtn = document.getElementById('crop-btn');
+            const cancelCropBtn = document.getElementById('cancel-crop-btn');
+            
+            // Tool Buttons
+            const rotateLeftBtn = document.getElementById('rotate-left');
+            const rotateRightBtn = document.getElementById('rotate-right');
+            const flipHBtn = document.getElementById('flip-h');
+            const flipVBtn = document.getElementById('flip-v');
+
+            let cropper;
+            let frontImageURL = null;
+            let backImageURL = null;
+            let currentImageType = null; 
+            
+            // To track Flip State
+            let scaleXVal = 1;
+            let scaleYVal = 1;
+
+            // --- Unit Conversion Logic ---
+            // CHANGED DEFAULT TO 'in'
+            let currentUnit = 'in';
+
+            unitSelect.addEventListener('change', function() {
+                const newUnit = this.value;
+                let w = parseFloat(imgWidthInput.value);
+                let h = parseFloat(imgHeightInput.value);
+
+                // Convert current value to MM first as base
+                let widthInMM, heightInMM;
+                if(currentUnit === 'mm') { widthInMM = w; heightInMM = h; }
+                else if(currentUnit === 'cm') { widthInMM = w * 10; heightInMM = h * 10; }
+                else if(currentUnit === 'in') { widthInMM = w * 25.4; heightInMM = h * 25.4; }
+
+                // Convert MM to New Unit
+                let newW, newH;
+                if(newUnit === 'mm') { newW = widthInMM; newH = heightInMM; }
+                else if(newUnit === 'cm') { newW = widthInMM / 10; newH = heightInMM / 10; }
+                else if(newUnit === 'in') { newW = widthInMM / 25.4; newH = heightInMM / 25.4; }
+
+                // Update Inputs (round appropriately)
+                imgWidthInput.value = parseFloat(newW.toFixed(3));
+                imgHeightInput.value = parseFloat(newH.toFixed(3));
+
+                currentUnit = newUnit;
+                updateGrid();
+            });
+
+            function updateGrid() {
+                let rows = parseInt(rowsInput.value, 10);
+                let columns = parseInt(columnsInput.value, 10);
+                if(rows > 4) rows = 4;
+                if(columns > 2) columns = 2;
+
+                let widthVal = imgWidthInput.value;
+                let heightVal = imgHeightInput.value;
+                // Use the unit directly for CSS
+                let cssUnit = unitSelect.value; 
+
+                const contrast = contrastSlider.value;
+                const spacing = spacingSlider.value;
+                contrastValueSpan.textContent = contrast;
+                spacingValueSpan.textContent = spacing;
+                
+                updateSingleGrid(gridFront, frontImageURL, rows, columns, contrast, spacing, widthVal, heightVal, cssUnit, "Front Side Preview");
+                updateSingleGrid(gridBack, backImageURL, rows, columns, contrast, spacing, widthVal, heightVal, cssUnit, "Back Side Preview");
+            }
+
+            function updateSingleGrid(container, imgURL, rows, cols, contrast, spacing, w, h, unit, placeholder) {
+                container.innerHTML = '';
+                container.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+                container.style.gridTemplateRows = `repeat(${rows}, auto)`;
+                container.style.gap = `${spacing}px`;
+
+                if (!imgURL) {
+                    container.innerHTML = `<p style="color: #ccc; grid-column: 1/-1; text-align: center; margin-top: 50%;">${placeholder}</p>`;
+                    return;
+                }
+
+                for (let i = 0; i < rows * cols; i++) {
+                    const frame = document.createElement('div');
+                    frame.className = 'photo-frame';
+                    // Apply dynamic size with unit
+                    frame.style.width = `${w}${unit}`;
+                    frame.style.height = `${h}${unit}`;
+
+                    const img = document.createElement('img');
+                    img.src = imgURL;
+                    img.style.filter = `contrast(${contrast}%)`;
+                    frame.appendChild(img);
+                    container.appendChild(frame);
+                }
+            }
+
+            function handleFileSelect(e, type) {
+                const file = e.target.files[0];
+                if (!file) return;
+                currentImageType = type;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imageToCrop.src = event.target.result;
+                    cropperModal.style.display = 'block';
+                    if (cropper) cropper.destroy();
+
+                    // Reset flip states
+                    scaleXVal = 1;
+                    scaleYVal = 1;
+
+                    cropper = new Cropper(imageToCrop, {
+                        aspectRatio: NaN, 
+                        viewMode: 1,
+                        dragMode: 'move',
+                        background: false,
+                        autoCropArea: 0.8,
+                        guides: true,
+                        center: true,
+                        highlight: false
+                    });
+                };
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            }
+
+            // Tools Handlers
+            rotateLeftBtn.onclick = () => cropper && cropper.rotate(-90);
+            rotateRightBtn.onclick = () => cropper && cropper.rotate(90);
+            flipHBtn.onclick = () => {
+                if(!cropper) return;
+                scaleXVal = scaleXVal * -1;
+                cropper.scaleX(scaleXVal);
+            };
+            flipVBtn.onclick = () => {
+                if(!cropper) return;
+                scaleYVal = scaleYVal * -1;
+                cropper.scaleY(scaleYVal);
+            };
+
+            function handleCrop() {
+                if (!cropper) return;
+                const canvas = cropper.getCroppedCanvas({ width: 1011, imageSmoothingQuality: 'high' });
+                const croppedURL = canvas.toDataURL('image/jpeg', 0.95);
+                
+                if (currentImageType === 'front') frontImageURL = croppedURL;
+                else backImageURL = croppedURL;
+                
+                closeModal();
+                updateGrid();
+            }
+            
+            function closeModal() {
+                cropperModal.style.display = 'none';
+                if (cropper) { cropper.destroy(); cropper = null; }
+            }
+
+            async function handleDownloadPdf() {
+                if(!window.jspdf) { alert("PDF Lib not ready"); return; }
+                document.getElementById('loader').style.display = 'flex';
+                
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+                
+                try {
+                    const options = { scale: 2, useCORS: true, logging: false };
+                    
+                    const imgDataFront = (await html2canvas(document.getElementById('sheet-front'), options)).toDataURL('image/jpeg', 0.9);
+                    pdf.addImage(imgDataFront, 'JPEG', 0, 0, 210, 297);
+
+                    if (backImageURL) {
+                        pdf.addPage();
+                        const imgDataBack = (await html2canvas(document.getElementById('sheet-back'), options)).toDataURL('image/jpeg', 0.9);
+                        pdf.addImage(imgDataBack, 'JPEG', 0, 0, 210, 297);
+                    }
+                    pdf.save('NIC_Output.pdf');
+                } catch (e) { console.error(e); alert("Error"); } 
+                finally { document.getElementById('loader').style.display = 'none'; }
+            }
+
+            uploadFrontInput.addEventListener('change', (e) => handleFileSelect(e, 'front'));
+            uploadBackInput.addEventListener('change', (e) => handleFileSelect(e, 'back'));
+            cropBtn.addEventListener('click', handleCrop);
+            cancelCropBtn.addEventListener('click', closeModal);
+            
+            [rowsInput, columnsInput, imgWidthInput, imgHeightInput, contrastSlider, spacingSlider].forEach(el => {
+                el.addEventListener('input', updateGrid);
+            });
+
+            document.getElementById('print-btn').addEventListener('click', () => window.print());
+            document.getElementById('download-pdf-btn').addEventListener('click', handleDownloadPdf);
+            window.onclick = (e) => { if (e.target == cropperModal) closeModal(); }
+            
+            updateGrid(); 
+        });
+    </script>
+</body>
+</html>
